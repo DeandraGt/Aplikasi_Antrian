@@ -1,6 +1,6 @@
 # QueueApp Milestone Tracker
 
-Dokumen ini mencatat perkembangan QueueApp berdasarkan modul praktikum Minggu 01 sampai Minggu 08. Status setiap milestone disesuaikan dengan pekerjaan yang telah dilakukan dan hasil verifikasi yang tersedia.
+Dokumen ini mencatat perkembangan QueueApp berdasarkan modul praktikum Minggu 01 sampai Minggu 09. Status setiap milestone disesuaikan dengan pekerjaan yang telah dilakukan dan hasil verifikasi yang tersedia.
 
 ## Week 01 — Discovery & Environment
 
@@ -185,7 +185,7 @@ Frontend QueueApp telah dimigrasikan ke React dan Vite. Pada tahap Week 06, apli
 ### Verifikasi Lanjutan
 
 - [x] Path routing diperiksa melalui browser.
-- [x] Navigasi ant halaman diperiksa.
+- [x] Navigasi antar halaman diperiksa.
 - [x] Keadaan loading dan error diperiksa.
 - [x] Pengambilan, pemanggilan, dan penyelesaian antrean diperiksa.
 - [x] Data antrean diperiksa setelah halaman dimuat ulang.
@@ -243,7 +243,49 @@ QueueApp menggunakan React Router untuk mengelola perpindahan halaman melalui sa
 
 Pengujian demo Week 08 telah diselesaikan. Implementasi Web MVP dan dokumentasi telah diperbarui. Pemeriksaan build produksi dan verifikasi akhir Git masih perlu dilakukan sebelum checkpoint Week 08 dinyatakan selesai sepenuhnya.
 
-## Ringkasan Week 01–08
+## Week 09 — Node.js + Express
+
+### Status Implementasi
+
+- [x] Placeholder server Minggu 01 diganti aplikasi Express.
+- [x] `server/package.json` dibuat dengan dependency Express dan skrip `start` / `dev`.
+- [x] Bentuk galat `ApiError` dan pembacaan environment (`config/`) dibuat.
+- [x] Middleware pencatat permintaan, `notFound`, dan `errorHandler` dibuat.
+- [x] Endpoint `GET /api/health` dibuat.
+- [x] Data antrean tiruan dan fungsi `listQueues` dibuat pada lapisan service.
+- [x] Validasi query `?status=` dibuat.
+- [x] Endpoint `GET /api/queues` dibuat dengan lapisan route → controller → service.
+- [x] Service `server` pada `docker-compose.yml` menjalankan `npm run dev`.
+
+### Berkas Utama
+
+- `server/package.json`
+- `server/src/app.js`
+- `server/src/server.js`
+- `server/src/apiError.js`
+- `server/src/config/`
+- `server/src/middleware/`
+- `server/src/routes/`
+- `server/src/controllers/`
+- `server/src/services/queueService.js`
+- `docker-compose.yml`
+
+### Verifikasi
+
+- [ ] `docker compose ps` menunjukkan service `server` berstatus `Up` dan menjalankan Express.
+- [ ] `GET /api/health` menjawab JSON dengan `data.status` bernilai `ok`.
+- [ ] `GET /api/queues` mengembalikan lima antrean tiruan A001–A005.
+- [ ] `GET /api/queues?status=WAITING` hanya mengembalikan A004 dan A005.
+- [ ] `GET /api/queues?status=FOO` mengembalikan 400 dengan `error.code` `INVALID_STATUS`.
+- [ ] Alamat yang tidak dikenal mengembalikan 404 dengan `error.code` `ROUTE_NOT_FOUND`.
+- [ ] Log kontainer mencatat baris `GET /api/… → 200` setelah `curl`.
+- [ ] Tag `week-09` dibuat setelah Pull Request digabungkan.
+
+### Hasil
+
+Server Express berdiri sendiri dengan dua endpoint baca dan format galat yang seragam. Data antrean masih tiruan di memori proses. Basis data belum disambungkan dan web client belum memanggil server ini.
+
+## Ringkasan Week 01–09
 
 | Minggu | Materi | Status |
 |---|---|---|
@@ -255,6 +297,7 @@ Pengujian demo Week 08 telah diselesaikan. Implementasi Web MVP dan dokumentasi 
 | Week 06 | React + Vite | Implementasi selesai; build dan pengujian pernah dilakukan |
 | Week 07 | React Integration & Routing | Implementasi dan pengujian demo selesai |
 | Week 08 | UTS / Web MVP | Implementasi, dokumentasi, dan pengujian demo selesai; verifikasi akhir Git masih menunggu |
+| Week 09 | Node.js + Express | Implementasi selesai; verifikasi melalui Docker dan tag `week-09` menunggu |
 
 ## Catatan
 
@@ -265,3 +308,5 @@ Week 02 dan keberadaan tag `week-02` perlu diperiksa pada repository. Build prod
 Pada Week 08, QueueApp masih merupakan Web MVP berbasis frontend. Data antrean belum terhubung dengan API backend maupun database terpusat. Formulir login petugas belum menerapkan autentikasi sungguhan.
 
 Status akhir Week 08 dan keberadaan tag checkpoint hanya dinyatakan selesai setelah benar-benar diverifikasi.
+
+Pada Week 09, QueueApp memiliki server Express dengan data tiruan. Web client masih memakai `localStorage` dan belum terhubung ke server. Verifikasi Week 09 hanya dinyatakan selesai setelah `curl` ke setiap endpoint dijalankan dari luar kontainer.

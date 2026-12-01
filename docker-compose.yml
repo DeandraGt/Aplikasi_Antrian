@@ -1,4 +1,3 @@
-
 # QueueApp — development environment
 #
 # Tiga service, sesuai arsitektur di docs/requirements.md:
@@ -39,15 +38,28 @@ services:
       - queueapp
 
   # --------------------------------------------------------------------------
-  # API. Minggu 01 masih placeholder Node tanpa dependency.
-  # Express masuk pada Minggu 09, koneksi MySQL pada Minggu 10.
+  # API. Sejak Minggu 09 berupa aplikasi Express sungguhan, menggantikan
+  # placeholder Node tanpa dependency yang dipakai sejak Minggu 01.
+  # Datanya masih tiruan — koneksi MySQL masuk pada Minggu 10.
   # --------------------------------------------------------------------------
   server:
+    # Alpine (musl), berbeda dengan service web yang memakai Bookworm (glibc).
+    # Boleh berbeda karena dependency server seluruhnya JavaScript murni:
+    # Express tidak memuat binary native, jadi tidak ada yang bisa salah varian.
     image: node:20-alpine
     container_name: queueapp-server
     restart: unless-stopped
     working_dir: /app
-    command: node placeholder.js
+
+    # Pola yang sama dengan service web: dependency dipasang hanya ketika
+    # package-lock.json berubah, lalu dev server dijalankan.
+    #
+    # `node --watch` (di balik npm run dev) menyalakan ulang server setiap kali
+    # berkas di src/ disimpan. Ia bawaan Node, jadi nodemon tidak diperlukan.
+    command: >
+      sh -c "cmp -s package-lock.json node_modules/.terpasang ||
+          { npm ci --no-audit --no-fund && cp package-lock.json node_modules/.terpasang; };
+          npm run dev"
     environment:
       NODE_ENV: ${NODE_ENV}
       PORT: 3000
@@ -61,6 +73,12 @@ services:
     volumes:
       # Bind mount: file di folder server/ langsung terbaca di dalam container.
       - ./server:/app
+
+      # Volume anonim untuk node_modules, alasannya sama dengan service web:
+      # tanpa ini folder node_modules dari host — yang mungkin kosong, atau
+      # berisi hasil pemasangan untuk sistem operasi lain — menutupi hasil
+      # npm ci di dalam container.
+      - /app/node_modules
     depends_on:
       - mysql
     networks:
@@ -119,4 +137,3 @@ volumes:
 networks:
   queueapp:
     driver: bridge
-
