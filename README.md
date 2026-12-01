@@ -4,7 +4,7 @@ QueueApp adalah aplikasi antrean sederhana yang dikembangkan secara bertahap dal
 
 ## Tujuan Proyek
 
-Proyek ini dikembangkan untuk menerapkan proses pengembangan aplikasi secara bertahap, mulai dari identifikasi kebutuhan, perancangan antarmuka, pembuatan fitur, hingga migrasi frontend menggunakan React, Vite, dan React Router.
+Proyek ini dikembangkan untuk menerapkan proses pengembangan aplikasi secara bertahap, mulai dari identifikasi kebutuhan, perancangan antarmuka, pembuatan fitur, hingga migrasi frontend menggunakan React, Vite, dan React Router, serta pembangunan server HTTP dengan Node.js dan Express.
 
 ## Fitur Utama
 
@@ -20,6 +20,8 @@ Proyek ini dikembangkan untuk menerapkan proses pengembangan aplikasi secara ber
 
 **Catatan:** Pada checkpoint Week 08, aplikasi masih berupa Web MVP berbasis frontend. Data antrean belum terhubung dengan REST API sungguhan maupun database terpusat. Formulir login juga belum menggunakan autentikasi sungguhan.
 
+**Catatan Week 09:** Server Express sudah berjalan di `server/` dengan dua endpoint baca (`GET /api/health` dan `GET /api/queues`), tetapi datanya masih tiruan di memori proses. Web client belum memanggil server ini dan tetap memakai `localStorage`. Basis data belum disambungkan.
+
 ## Teknologi yang Digunakan
 
 - **HTML:** menyusun struktur dokumen aplikasi.
@@ -27,7 +29,8 @@ Proyek ini dikembangkan untuk menerapkan proses pengembangan aplikasi secara ber
 - **JavaScript:** menangani logika dan interaksi aplikasi.
 - **React:** membangun antarmuka berbasis komponen.
 - **Vite:** menyediakan development server dan proses build frontend.
-- **React Router:** mengelola navigasi ant halaman.
+- **React Router:** mengelola navigasi antar halaman.
+- **Node.js dan Express:** membangun server HTTP dengan lapisan route, controller, dan service.
 - **localStorage:** menyimpan data antrean secara lokal pada browser.
 - **Docker Compose:** menjalankan lingkungan pengembangan.
 - **MySQL:** layanan database yang disiapkan dalam lingkungan proyek.
@@ -100,6 +103,19 @@ Perbaikan utama pada tahap ini meliputi:
 
 Checkpoint Week 08 menjadi titik pemeriksaan Web MVP sebelum pengembangan dilanjutkan ke tahap berikutnya. Status akhir checkpoint dan tag akan dipastikan setelah pemeriksaan serta proses Git selesai.
 
+### Week 09 — Node.js + Express
+
+Membangun server HTTP sungguhan di `server/` menggantikan placeholder Node dari Week 01. Server disusun dalam lapisan route → controller → service, dilengkapi middleware pencatat permintaan, validasi query, penanganan alamat tidak dikenal, dan satu bentuk response galat untuk seluruh API.
+
+Endpoint yang tersedia:
+
+- `GET /api/health` — memeriksa bahwa server hidup.
+- `GET /api/queues` — daftar antrean tiruan, dengan penyaringan opsional `?status=WAITING|CALLED|COMPLETED`.
+
+Response sukses dibungkus dalam kunci `data`, sedangkan galat selalu berbentuk `{ "error": { "code", "message" } }`. Data antrean masih tiruan di memori proses dan basis data belum disambungkan. Web client belum memakai server ini.
+
+Checkpoint: `week-09`
+
 ## Menjalankan Proyek
 
 ### Prasyarat
@@ -153,7 +169,11 @@ Setelah layanan web berjalan, buka alamat berikut:
 - Login petugas: http://localhost:5173/admin/login
 - Dashboard petugas: http://localhost:5173/admin/dashboard
 
-Endpoint server placeholder tersedia di http://localhost:3001 apabila layanan tersebut dijalankan oleh konfigurasi proyek.
+Server Express tersedia di http://localhost:3001:
+
+- Kesehatan server: http://localhost:3001/api/health
+- Daftar antrean tiruan: http://localhost:3001/api/queues
+- Penyaringan status: http://localhost:3001/api/queues?status=WAITING
 
 **Catatan:** Alamat di atas merupakan alamat lokal pengembangan. Keberhasilan akses bergantung pada layanan Docker atau development server yang sedang berjalan.
 
@@ -169,6 +189,17 @@ Aplikasi-Antrian/
 │   ├── ui-flow.md
 │   └── uts-checkpoint.md
 ├── server/
+│   ├── package.json
+│   ├── package-lock.json
+│   └── src/
+│       ├── config/
+│       ├── controllers/
+│       ├── middleware/
+│       ├── routes/
+│       ├── services/
+│       ├── apiError.js
+│       ├── app.js
+│       └── server.js
 ├── web/
 │   ├── index.html
 │   ├── package.json
@@ -187,6 +218,7 @@ Aplikasi-Antrian/
 │       └── useQueue.js
 ├── .env.example
 ├── .gitignore
+├── CLAUDE.md
 ├── docker-compose.yml
 ├── MILESTONE.md
 ├── PRD.md
@@ -199,14 +231,14 @@ Struktur tersebut merupakan gambaran file utama proyek. Isi folder dapat bertamb
 
 Pengembangan dilakukan menggunakan Git dengan cabang kerja mingguan, pesan commit yang menjelaskan perubahan, dan Pull Request untuk menggabungkan pekerjaan ke `main`.
 
-Checkpoint yang telah digunakan pada tahapan pengembangan meliputi `week-01`, `week-03`, `week-04`, `week-05`, `week-06`, dan `week-07`. Ketersediaan tag `week-02` perlu diperiksa pada repository.
+Checkpoint yang telah digunakan pada tahapan pengembangan meliputi `week-01`, `week-03`, `week-04`, `week-05`, `week-06`, `week-07`, dan `week-08-uts`. Ketersediaan tag `week-02` perlu diperiksa pada repository.
 
-Checkpoint `week-08` akan ditetapkan setelah perubahan, dokumentasi, dan pemeriksaan akhir selesai dilakukan.
+Checkpoint `week-09` ditetapkan setelah Pull Request Week 09 digabungkan ke `main`.
 
 ## Status Pengembangan
 
-Pada Week 08, QueueApp berada pada tahap Web MVP berbasis React, Vite, dan React Router. Alur utama antrean menggunakan penyimpanan lokal pada browser, dengan perbaikan aturan pemanggilan antrean dan penanganan galat.
+Pada Week 09, QueueApp memiliki Web MVP berbasis React, Vite, dan React Router, serta server Express di `server/` dengan dua endpoint baca. Alur utama antrean pada web masih menggunakan penyimpanan lokal pada browser dan belum memanggil server.
 
-Aplikasi belum menggunakan REST API backend dan database terpusat sebagai sumber data aktif. Autentikasi petugas juga belum diterapkan secara sungguhan.
+Data antrean di server masih tiruan di memori proses. Basis data terpusat belum disambungkan dan autentikasi petugas belum diterapkan secara sungguhan.
 
 Pengembangan berikutnya akan mengikuti modul praktikum, dengan menjaga konsistensi implementasi, dokumentasi, dan pengelolaan versi proyek.

@@ -4,9 +4,9 @@
 
 QueueApp adalah aplikasi antrean sederhana yang dikembangkan sebagai proyek praktikum mata kuliah Web and Mobile Technology. Aplikasi ini membantu pengunjung mengambil nomor antrean dan melihat status antrean, sedangkan petugas dapat memantau, memanggil, dan menyelesaikan antrean.
 
-Pengembangan QueueApp dilakukan secara bertahap. Minggu 01 berfokus pada persiapan lingkungan, kemudian dilanjutkan dengan perancangan kebutuhan, struktur HTML, CSS responsif, JavaScript, React + Vite, integrasi React Router, dan penyempurnaan Web MVP pada Minggu 08.
+Pengembangan QueueApp dilakukan secara bertahap. Minggu 01 berfokus pada persiapan lingkungan, kemudian dilanjutkan dengan perancangan kebutuhan, struktur HTML, CSS responsif, JavaScript, React + Vite, integrasi React Router, penyempurnaan Web MVP pada Minggu 08, dan pembangunan server HTTP dengan Node.js dan Express pada Minggu 09.
 
-Pada checkpoint Week 08, aplikasi masih menggunakan penyimpanan lokal di sisi klien. Integrasi dengan REST API sungguhan dan database terpusat belum menjadi bagian dari implementasi antrean saat ini.
+Pada checkpoint Week 08, aplikasi masih menggunakan penyimpanan lokal di sisi klien. Pada Week 09, server Express mulai berjalan dengan data tiruan di memori proses, tetapi web client belum memanggilnya dan database terpusat belum disambungkan.
 
 ## 2. Tujuan Sistem
 
@@ -41,7 +41,7 @@ Petugas dapat:
 
 Login pada tahap ini masih berupa simulasi dan belum menggunakan autentikasi sungguhan.
 
-## 4. Perkembangan Arsitektur Minggu 01–08
+## 4. Perkembangan Arsitektur Minggu 01–09
 
 ### Minggu 01 — Discovery & Environment
 
@@ -104,6 +104,18 @@ Pemanggilan antrean berikutnya tidak boleh otomatis menyelesaikan antrean yang s
 
 Penanganan aksi juga dipisahkan dari proses penyegaran daftar agar kegagalan penyegaran tidak membuat aksi yang telah berhasil dilaporkan sebagai gagal.
 
+### Minggu 09 — Node.js + Express
+
+Placeholder server dari Minggu 01 diganti aplikasi Express di `server/`. Server disusun dalam tiga lapisan dengan tanggung jawab yang terpisah:
+
+- **Route:** memetakan alamat dan metode HTTP ke controller.
+- **Controller:** membaca permintaan, memanggil service, lalu menyusun response.
+- **Service:** memegang data dan aturan. Minggu ini berisi lima antrean tiruan dan fungsi `listQueues`.
+
+Middleware dipasang dalam urutan tetap: pembaca JSON, pencatat permintaan, route di bawah `/api`, penangan alamat tidak dikenal (`notFound`), lalu penangan galat (`errorHandler`) yang harus paling akhir. Validasi query `?status=` dilakukan di server melalui middleware tersendiri.
+
+Seluruh response memakai bentuk yang tetap. Response sukses membungkus payload dalam kunci `data`, sedangkan galat berbentuk `{ "error": { "code", "message" } }`.
+
 ## 5. Teknologi yang Digunakan
 
 - **Docker Compose:** menjalankan lingkungan pengembangan.
@@ -115,6 +127,7 @@ Penanganan aksi juga dipisahkan dari proses penyegaran daftar agar kegagalan pen
 - **Vite:** menjalankan server pengembangan dan proses build.
 - **React Router:** mengelola navigasi sisi klien.
 - **localStorage:** mempertahankan data antrean secara lokal pada peramban.
+- **Node.js dan Express:** membangun server HTTP untuk API antrean.
 
 ## 6. Struktur Arsitektur pada Checkpoint Week 08
 
@@ -158,6 +171,30 @@ api/queueApi.js
 Komponen `Layout.jsx` digunakan bersama untuk menyediakan kerangka halaman dan navigasi. `DataState.jsx` digunakan untuk menampilkan status pemuatan data, pesan galat, atau konten halaman.
 
 Arsitektur ini menggambarkan jalur pengelolaan data pada sisi klien. Server dan MySQL telah disiapkan dalam lingkungan pengembangan, tetapi belum menjadi backend aktif untuk operasi antrean pada checkpoint ini.
+
+### 6.1 Lapisan Server pada Week 09
+
+```text
+Klien (curl / peramban)
+   |
+   v
+server.js            membuka port 0.0.0.0
+   |
+   v
+app.js               merakit urutan middleware
+   |
+   +-- express.json()
+   +-- requestLogger
+   +-- /api  ->  routes/index.js
+   |               +-- /health  ->  healthRoutes   ->  healthController
+   |               +-- /queues  ->  queueRoutes
+   |                                  +-- validateQueueQuery
+   |                                  +-- queueController  ->  queueService (data tiruan)
+   +-- notFound       alamat lain menjadi ApiError 404
+   +-- errorHandler   semua galat menjadi JSON seragam
+```
+
+Server ini berdiri sendiri. Web client pada Week 09 belum memanggilnya dan tetap memakai jalur `localStorage` seperti pada diagram di atas.
 
 ## 7. Routing
 
@@ -233,6 +270,8 @@ Docker Compose menjalankan layanan web, server, dan MySQL. Layanan web menggunak
 
 Pada checkpoint Week 08, layanan server dan MySQL masih merupakan bagian dari lingkungan pengembangan. Operasi antrean pada Web MVP masih menggunakan lapisan data lokal, bukan backend aktif yang menyimpan data pada database terpusat.
 
+Sejak Week 09, service `server` menjalankan Express melalui `npm run dev` (`node --watch`), sehingga server menyala ulang otomatis setiap berkas di `server/src/` disimpan. Dependency dipasang di dalam kontainer dengan `npm ci` hanya ketika `package-lock.json` berubah. Port di dalam kontainer adalah 3000, dan dipetakan ke port 3001 di komputer.
+
 ## 12. Batasan Sistem pada Checkpoint Week 08
 
 - Operasi antrean belum menggunakan REST API sungguhan.
@@ -242,3 +281,10 @@ Pada checkpoint Week 08, layanan server dan MySQL masih merupakan bagian dari li
 - Autentikasi dan otorisasi pengguna sungguhan belum tersedia.
 
 Batasan tersebut menjadi bagian dari ruang lingkup pengembangan bertahap QueueApp. Integrasi backend dan database akan dikerjakan pada minggu praktikum berikutnya.
+
+### Batasan Tambahan pada Week 09
+
+- Server hanya memiliki dua endpoint baca: `GET /api/health` dan `GET /api/queues`.
+- Data antrean di server adalah data tiruan di memori proses dan tidak berubah.
+- Web client belum memanggil API server.
+- Belum ada endpoint untuk mengambil, memanggil, atau menyelesaikan antrean melalui server.
