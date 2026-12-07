@@ -4,9 +4,9 @@
 
 QueueApp adalah aplikasi antrean sederhana yang dikembangkan sebagai proyek praktikum mata kuliah Web and Mobile Technology. Aplikasi ini membantu pengunjung mengambil nomor antrean dan melihat status antrean, sedangkan petugas dapat memantau, memanggil, dan menyelesaikan antrean.
 
-Pengembangan QueueApp dilakukan secara bertahap. Minggu 01 berfokus pada persiapan lingkungan, kemudian dilanjutkan dengan perancangan kebutuhan, struktur HTML, CSS responsif, JavaScript, React + Vite, integrasi React Router, penyempurnaan Web MVP pada Minggu 08, dan pembangunan server HTTP dengan Node.js dan Express pada Minggu 09.
+Pengembangan QueueApp dilakukan secara bertahap. Minggu 01 berfokus pada persiapan lingkungan, kemudian dilanjutkan dengan perancangan kebutuhan, struktur HTML, CSS responsif, JavaScript, React + Vite, integrasi React Router, penyempurnaan Web MVP pada Minggu 08, pembangunan server HTTP dengan Node.js dan Express pada Minggu 09, dan penyambungan server ke basis data MySQL pada Minggu 10.
 
-Pada checkpoint Week 08, aplikasi masih menggunakan penyimpanan lokal di sisi klien. Pada Week 09, server Express mulai berjalan dengan data tiruan di memori proses, tetapi web client belum memanggilnya dan database terpusat belum disambungkan.
+Pada checkpoint Week 08, aplikasi masih menggunakan penyimpanan lokal di sisi klien. Pada Week 09, server Express mulai berjalan dengan data tiruan di memori proses. Pada Week 10, server membaca antrean dari MySQL. Web client belum memanggil server dan tetap memakai penyimpanan lokal.
 
 ## 2. Tujuan Sistem
 
@@ -41,7 +41,7 @@ Petugas dapat:
 
 Login pada tahap ini masih berupa simulasi dan belum menggunakan autentikasi sungguhan.
 
-## 4. Perkembangan Arsitektur Minggu 01–09
+## 4. Perkembangan Arsitektur Minggu 01–10
 
 ### Minggu 01 — Discovery & Environment
 
@@ -116,18 +116,32 @@ Middleware dipasang dalam urutan tetap: pembaca JSON, pencatat permintaan, route
 
 Seluruh response memakai bentuk yang tetap. Response sukses membungkus payload dalam kunci `data`, sedangkan galat berbentuk `{ "error": { "code", "message" } }`.
 
+### Minggu 10 — MySQL Database
+
+Data antrean pindah dari array tiruan di memori ke basis data MySQL. Bentuk response API sama dengan Minggu 09; yang berubah hanya sumber datanya.
+
+Perubahan arsitekturnya:
+
+- **Schema dan data awal.** `database/schema.sql` membuat dua tabel (`users` dan `queues`), dan `database/seed.sql` mengisi dua petugas contoh serta lima antrean A001–A005. Keduanya dimuat otomatis oleh service `mysql` saat volume datanya masih kosong. Struktur tabel dan alasan desainnya ada di `docs/database.md`.
+- **Satu koneksi dari server.** `server/src/config/database.js` membuka satu koneksi MySQL (`connectDatabase`), menyediakannya kepada lapisan service (`getConnection`), dan dapat menutupnya (`closeDatabase`). Koneksi dibuka **sebelum** port server dibuka, sehingga kegagalan database terlihat saat server dinyalakan, bukan pada permintaan pertama.
+- **Service memegang SQL.** `queueService.js` memakai SQL berparameter (`?`) melalui `db.execute`. Nilai dari luar tidak pernah dirangkai ke teks SQL. Kolom disebut satu per satu (tanpa `SELECT *`) dan dipetakan dari `snake_case` ke `camelCase` dengan `AS`, sehingga bentuk data tetap sama dengan Minggu 09.
+- **Controller menjadi `async`.** `listQueues` sekarang mengembalikan Promise, sehingga controller memakai `await`.
+- **Fungsi tulis di service, belum di HTTP.** `createQueue`, `updateQueueStatus`, dan `deleteQueue` sudah ada di service. Endpoint HTTP-nya belum didaftarkan di route dan dibuka pada minggu berikutnya.
+- **Docker Compose.** Service `mysql` memuat folder `database/` dan memiliki `healthcheck`. Service `server` memakai `depends_on` dengan `condition: service_healthy`, sehingga baru menyala setelah MySQL benar-benar siap menerima koneksi.
+
 ## 5. Teknologi yang Digunakan
 
 - **Docker Compose:** menjalankan lingkungan pengembangan.
-- **MySQL:** layanan basis data yang disiapkan untuk pengembangan berikutnya.
+- **MySQL:** menyimpan data antrean dan petugas sejak Week 10, dengan data yang bertahan di volume Docker.
 - **HTML:** menyusun struktur konten.
 - **CSS:** mengatur tampilan dan desain responsif.
 - **JavaScript:** mengelola interaksi dan aturan antrean.
 - **React:** membangun antarmuka berbasis komponen.
 - **Vite:** menjalankan server pengembangan dan proses build.
 - **React Router:** mengelola navigasi sisi klien.
-- **localStorage:** mempertahankan data antrean secara lokal pada peramban.
+- **localStorage:** mempertahankan data antrean secara lokal pada peramban (web client).
 - **Node.js dan Express:** membangun server HTTP untuk API antrean.
+- **mysql2:** driver MySQL yang dipakai server untuk query berparameter.
 
 ## 6. Struktur Arsitektur pada Checkpoint Week 08
 
@@ -172,13 +186,13 @@ Komponen `Layout.jsx` digunakan bersama untuk menyediakan kerangka halaman dan n
 
 Arsitektur ini menggambarkan jalur pengelolaan data pada sisi klien. Server dan MySQL telah disiapkan dalam lingkungan pengembangan, tetapi belum menjadi backend aktif untuk operasi antrean pada checkpoint ini.
 
-### 6.1 Lapisan Server pada Week 09
+### 6.1 Lapisan Server pada Week 10
 
 ```text
 Klien (curl / peramban)
    |
    v
-server.js            membuka port 0.0.0.0
+server.js            menyambung ke MySQL lebih dulu, baru membuka port 0.0.0.0
    |
    v
 app.js               merakit urutan middleware
@@ -189,12 +203,35 @@ app.js               merakit urutan middleware
    |               +-- /health  ->  healthRoutes   ->  healthController
    |               +-- /queues  ->  queueRoutes
    |                                  +-- validateQueueQuery
-   |                                  +-- queueController  ->  queueService (data tiruan)
+   |                                  +-- queueController (async)  ->  queueService
+   |                                                                      |
+   |                                                                      v
+   |                                                       config/database.js (satu koneksi)
+   |                                                                      |
+   |                                                                      v
+   |                                                       MySQL: tabel queues dan users
    +-- notFound       alamat lain menjadi ApiError 404
    +-- errorHandler   semua galat menjadi JSON seragam
 ```
 
-Server ini berdiri sendiri. Web client pada Week 09 belum memanggilnya dan tetap memakai jalur `localStorage` seperti pada diagram di atas.
+Pada Week 09, kotak `queueService` berisi data tiruan di memori. Pada Week 10, isinya diganti query ke MySQL, sedangkan route, controller, dan bentuk response tidak berubah.
+
+Server ini berdiri sendiri. Web client pada Week 10 belum memanggilnya dan tetap memakai jalur `localStorage` seperti pada diagram di atas.
+
+### 6.2 Urutan Penyalaan pada Week 10
+
+```text
+1. mysql    menyala. Pada volume kosong, schema.sql lalu seed.sql dijalankan.
+2. mysql    healthcheck (mysqladmin ping) menyatakan healthy.
+3. server   baru dijalankan (depends_on: service_healthy).
+4. server   await connectDatabase()
+               berhasil -> lanjut ke langkah 5
+               gagal    -> cetak petunjuk, process.exit(1)
+5. server   createApp() lalu listen. Port baru terbuka setelah database tersambung.
+6. web      menyala (menunggu server pada depends_on).
+```
+
+Urutan ini penting karena `depends_on` biasa hanya menunggu kontainer **berjalan**, bukan **siap**. Tanpa healthcheck, server dapat mencoba menyambung ke database yang belum menerima koneksi, lalu berhenti pada penyalaan pertama.
 
 ## 7. Routing
 
@@ -235,12 +272,23 @@ Pemanggilan antrean harus mengikuti aturan berikut:
 
 Dengan demikian, satu aksi pemanggilan hanya mengubah satu antrean dan tidak sekaligus menyelesaikan antrean sebelumnya.
 
+Pada Week 10, urutan "paling awal" di sisi server dijamin oleh `ORDER BY created_at ASC`, dan index `idx_queues_status_created` dipasang untuk pasangan `status` + `created_at` ini.
+
 ### 8.2 Aturan Menyelesaikan Antrean
 
 1. Petugas memilih aksi **Selesaikan** pada antrean yang sedang dipanggil.
 2. Sistem memeriksa apakah perubahan status diperbolehkan.
 3. Jika valid, status antrean berubah dari `CALLED` menjadi `COMPLETED`.
 4. Setelah penyelesaian berhasil, petugas dapat memanggil antrean berikutnya jika masih ada antrean menunggu.
+
+### 8.3 Pencatatan Waktu di Server (Week 10)
+
+Pada sisi server, perubahan status dan pencatatan waktunya dilakukan dalam **satu pernyataan** `UPDATE`:
+
+- `CALLED` mengisi `called_at` dengan `NOW()`.
+- `COMPLETED` mengisi `completed_at` dengan `NOW()`.
+
+Keduanya dijadikan satu agar tidak ada celah ketika antrean berstatus `CALLED` tetapi `called_at` masih kosong. `NOW()` dipakai agar seluruh catatan waktu berasal dari satu jam, yaitu jam database. Kolom waktu yang belum terjadi bernilai `NULL`, bukan tanggal palsu.
 
 ## 9. Status Antrean
 
@@ -251,6 +299,8 @@ Antrean memiliki tiga status utama:
 - `COMPLETED`: antrean telah selesai.
 
 Perubahan status mengikuti aturan bisnis di lapisan antrean. Halaman tidak boleh mengubah status secara bebas tanpa mengikuti aturan tersebut.
+
+Pada Week 10, daftar status yang sah dijaga di dua tempat: `ENUM('WAITING','CALLED','COMPLETED')` di `schema.sql`, dan konstanta `STATUS` di `queueService.js`. Nilai di keduanya harus selalu sama. Urutan perpindahannya (`WAITING` → `CALLED` → `COMPLETED`) dijaga oleh service, karena itu soal urutan kejadian yang tidak dapat dinyatakan sebagai constraint kolom.
 
 ## 10. Penanganan Kondisi Antarmuka
 
@@ -272,6 +322,10 @@ Pada checkpoint Week 08, layanan server dan MySQL masih merupakan bagian dari li
 
 Sejak Week 09, service `server` menjalankan Express melalui `npm run dev` (`node --watch`), sehingga server menyala ulang otomatis setiap berkas di `server/src/` disimpan. Dependency dipasang di dalam kontainer dengan `npm ci` hanya ketika `package-lock.json` berubah. Port di dalam kontainer adalah 3000, dan dipetakan ke port 3001 di komputer.
 
+Sejak Week 10, service `mysql` (mysql:8.0) memuat folder `database/` ke `/docker-entrypoint-initdb.d` dalam mode hanya-baca. Berkas `.sql` dijalankan menurut urutan abjad, **hanya ketika volume `mysql_data` masih kosong**. Mengubah `schema.sql` atau `seed.sql` tidak memengaruhi database yang sudah ada; untuk menerapkannya ulang diperlukan `docker compose down -v`, yang menghapus data development. Service `mysql` memiliki `healthcheck`, dan service `server` menunggu status `healthy` sebelum dijalankan. Port MySQL di dalam kontainer adalah 3306, dan dipetakan ke port 3307 di komputer.
+
+Dalam jaringan Docker, server menjangkau database dengan hostname `mysql` (nama service), bukan `localhost`. Nilai koneksi dibaca dari environment di `server/src/config/index.js` (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`), dan server menolak menyala bila nama database, pengguna, atau kata sandi kosong.
+
 ## 12. Batasan Sistem pada Checkpoint Week 08
 
 - Operasi antrean belum menggunakan REST API sungguhan.
@@ -284,7 +338,18 @@ Batasan tersebut menjadi bagian dari ruang lingkup pengembangan bertahap QueueAp
 
 ### Batasan Tambahan pada Week 09
 
+Keadaan pada checkpoint Week 09:
+
 - Server hanya memiliki dua endpoint baca: `GET /api/health` dan `GET /api/queues`.
 - Data antrean di server adalah data tiruan di memori proses dan tidak berubah.
 - Web client belum memanggil API server.
 - Belum ada endpoint untuk mengambil, memanggil, atau menyelesaikan antrean melalui server.
+
+### Batasan Tambahan pada Week 10
+
+- Server tetap hanya memiliki dua endpoint baca. Data antrean sekarang dibaca dari MySQL dan bertahan di volume Docker.
+- Fungsi buat, ubah status, dan hapus antrean sudah ada di lapisan service, tetapi belum ada endpoint HTTP-nya.
+- Web client belum memanggil API server dan tetap memakai `localStorage`. Data di peramban dan data di MySQL belum terhubung.
+- Tabel `users` sudah berisi dua petugas contoh dengan hash kata sandi, tetapi belum dipakai oleh endpoint mana pun. Login petugas tetap berupa simulasi.
+- Server memakai satu koneksi MySQL. Sambungan hanya lewat jaringan internal Docker dan belum memakai TLS. Opsi `allowPublicKeyRetrieval: true` di `database.js` hanya untuk development; untuk produksi, gunakan TLS.
+- Index `idx_queues_status_created` sudah dipasang, tetapi manfaatnya belum diukur. Pada lima baris, MySQL membaca seluruh tabel lebih cepat daripada membuka index.
