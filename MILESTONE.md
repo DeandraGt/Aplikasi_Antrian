@@ -1,6 +1,6 @@
 # QueueApp Milestone Tracker
 
-Dokumen ini mencatat perkembangan QueueApp berdasarkan modul praktikum Minggu 01 sampai Minggu 09. Status setiap milestone disesuaikan dengan pekerjaan yang telah dilakukan dan hasil verifikasi yang tersedia.
+Dokumen ini mencatat perkembangan QueueApp berdasarkan modul praktikum Minggu 01 sampai Minggu 10. Status setiap milestone disesuaikan dengan pekerjaan yang telah dilakukan dan hasil verifikasi yang tersedia.
 
 ## Week 01 — Discovery & Environment
 
@@ -285,7 +285,54 @@ Pengujian demo Week 08 telah diselesaikan. Implementasi Web MVP dan dokumentasi 
 
 Server Express berdiri sendiri dengan dua endpoint baca dan format galat yang seragam. Data antrean masih tiruan di memori proses. Basis data belum disambungkan dan web client belum memanggil server ini.
 
-## Ringkasan Week 01–09
+## Week 10 — MySQL Database
+
+### Status Implementasi
+
+- [x] `database/schema.sql` dibuat: tabel `users` dan `queues`, `ENUM` status, `UNIQUE` pada nomor antrean, dan index `status + created_at`.
+- [x] `database/seed.sql` dibuat: dua petugas contoh dan lima antrean A001–A005.
+- [x] Driver `mysql2` dipasang di `server/`.
+- [x] `server/src/config/database.js` dibuat: satu koneksi (`connectDatabase`, `getConnection`, `closeDatabase`) dengan `timezone: 'Z'`.
+- [x] `server/src/config/index.js` membaca kelompok database dari environment.
+- [x] `queueService.js` memakai SQL berparameter; data tiruan dihapus.
+- [x] Fungsi buat, ubah status, dan hapus antrean tersedia di service (belum ada endpoint HTTP-nya).
+- [x] `queueController.js` memakai `async` / `await`.
+- [x] `server.js` menyambung ke MySQL sebelum membuka port.
+- [x] `docker-compose.yml`: folder `database/` dimuat saat init, `healthcheck` pada `mysql`, dan `server` menunggu `mysql` berstatus healthy.
+- [x] `docs/database.md` dibuat (ERD dan penjelasan kolom).
+- [x] Dua penyesuaian di luar modul: `closeDatabase` diekspor (di-import `server.js`) dan `allowPublicKeyRetrieval: true` untuk login `caching_sha2_password` di development.
+
+### Berkas Utama
+
+- `database/schema.sql`
+- `database/seed.sql`
+- `server/package.json`
+- `server/src/config/database.js`
+- `server/src/config/index.js`
+- `server/src/services/queueService.js`
+- `server/src/controllers/queueController.js`
+- `server/src/server.js`
+- `docker-compose.yml`
+- `docs/database.md`
+
+### Verifikasi
+
+- [x] `docker compose ps` menunjukkan service `mysql` berstatus `healthy` dan `server` berjalan.
+- [x] `GET /api/queues` mengembalikan lima antrean A001–A005 dari MySQL.
+- [x] Hasil `curl` cocok dengan hasil `SELECT` di MySQL.
+- [ ] `GET /api/queues?status=WAITING` hanya mengembalikan A004 dan A005.
+- [ ] Log server memuat baris `terhubung ke MySQL` sebelum `API berjalan`.
+- [ ] Data tetap ada setelah `docker compose restart server` (A004 masih muncul).
+- [ ] `queueService.js` tidak memuat `MOCK_QUEUES`; nilai dari luar masuk lewat `?`.
+- [ ] `POST /api/queues` belum ada di routes (baru service).
+- [ ] Hasil dibandingkan dengan `referensi/week-10`.
+- [ ] Tag `week-10` dibuat setelah Pull Request digabungkan.
+
+### Hasil
+
+Server Express membaca antrean dari MySQL lewat SQL berparameter. Bentuk response sama dengan Week 09; yang berubah hanya sumber datanya. Data disimpan di volume MySQL. Fungsi tulis sudah ada di lapisan service dan endpoint HTTP-nya menyusul pada minggu berikutnya. Web client belum memanggil server dan masih memakai `localStorage`.
+
+## Ringkasan Week 01–10
 
 | Minggu | Materi | Status |
 |---|---|---|
@@ -298,6 +345,7 @@ Server Express berdiri sendiri dengan dua endpoint baca dan format galat yang se
 | Week 07 | React Integration & Routing | Implementasi dan pengujian demo selesai |
 | Week 08 | UTS / Web MVP | Implementasi, dokumentasi, dan pengujian demo selesai; verifikasi akhir Git masih menunggu |
 | Week 09 | Node.js + Express | Implementasi selesai; verifikasi melalui Docker dan tag `week-09` menunggu |
+| Week 10 | MySQL Database | Implementasi selesai; `curl` dan `SELECT` sudah dicocokkan; verifikasi lanjutan dan tag `week-10` menunggu |
 
 ## Catatan
 
@@ -310,3 +358,5 @@ Pada Week 08, QueueApp masih merupakan Web MVP berbasis frontend. Data antrean b
 Status akhir Week 08 dan keberadaan tag checkpoint hanya dinyatakan selesai setelah benar-benar diverifikasi.
 
 Pada Week 09, QueueApp memiliki server Express dengan data tiruan. Web client masih memakai `localStorage` dan belum terhubung ke server. Verifikasi Week 09 hanya dinyatakan selesai setelah `curl` ke setiap endpoint dijalankan dari luar kontainer.
+
+Pada Week 10, server Express membaca data dari MySQL. Web client tetap memakai `localStorage` dan belum memanggil server. Autentikasi petugas belum diterapkan; tabel `users` baru disiapkan. Item verifikasi Week 10 yang belum dicentang hanya boleh dicentang setelah hasilnya benar-benar dilihat.
