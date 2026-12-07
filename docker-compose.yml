@@ -15,8 +15,7 @@
 
 services:
   # --------------------------------------------------------------------------
-  # Database. Schema-nya belum ada — itu pekerjaan Minggu 10.
-  # Untuk sekarang container ini hanya perlu hidup dan siap menerima koneksi.
+  # Database. Sejak Minggu 10 punya schema dan data awal.
   # --------------------------------------------------------------------------
   mysql:
     image: mysql:8.0
@@ -33,14 +32,39 @@ services:
       - "${DB_HOST_PORT}:3306"
     volumes:
       # Named volume: data tetap ada walaupun container dihapus.
+      # Inilah yang membuat data antrean bertahan melewati `docker compose down`.
       - mysql_data:/var/lib/mysql
+
+      # Berkas .sql di folder ini dijalankan MySQL menurut urutan abjad, dan
+      # HANYA ketika volume datanya masih kosong. Jadi mengubah schema.sql
+      # tidak berpengaruh pada database yang sudah terlanjur dibuat — perlu
+      # `docker compose down -v` lebih dulu.
+      #
+      # :ro — read only. Container tidak punya urusan mengubah berkas ini.
+      - ./database:/docker-entrypoint-initdb.d:ro
+
+    # Menyalakan MySQL memerlukan waktu, dan lebih lama lagi pada penyalaan
+    # pertama karena schema dan seed ikut dijalankan. Tanpa healthcheck,
+    # service server menyambung ke database yang belum siap lalu mati.
+    #
+    # `depends_on` biasa hanya menunggu container BERJALAN, bukan container
+    # SIAP — dua hal berbeda, dan perbedaannya persis yang menyebabkan
+    # kegagalan penyalaan pertama yang membingungkan itu.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      # Selama start_period, kegagalan tidak dihitung sebagai "unhealthy",
+      # sehingga penyalaan pertama yang lambat tidak dianggap rusak.
+      start_period: 30s
     networks:
       - queueapp
 
   # --------------------------------------------------------------------------
   # API. Sejak Minggu 09 berupa aplikasi Express sungguhan, menggantikan
   # placeholder Node tanpa dependency yang dipakai sejak Minggu 01.
-  # Datanya masih tiruan — koneksi MySQL masuk pada Minggu 10.
+  # Sejak Minggu 10 datanya dibaca dari MySQL, bukan lagi data tiruan.
   # --------------------------------------------------------------------------
   server:
     # Alpine (musl), berbeda dengan service web yang memakai Bookworm (glibc).
@@ -80,7 +104,11 @@ services:
       # npm ci di dalam container.
       - /app/node_modules
     depends_on:
-      - mysql
+      # Bukan sekadar "mysql sudah jalan", melainkan "mysql sudah siap
+      # menerima koneksi" — sesuai healthcheck di atas. Server menyambung ke
+      # database sebelum membuka port, jadi ia memang harus menunggu.
+      mysql:
+        condition: service_healthy
     networks:
       - queueapp
 
