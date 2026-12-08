@@ -1,6 +1,5 @@
-
 /* Membaca satu variabel angka. Bila kosong atau bukan angka, pakai default —
-server tetap hidup, dan itu memang yang diinginkan untuk nilai seperti PORT. */
+   server tetap hidup, dan itu memang yang diinginkan untuk nilai seperti PORT. */
 function angka(nilai, bawaan) {
   const hasil = Number.parseInt(nilai, 10);
   return Number.isInteger(hasil) ? hasil : bawaan;
@@ -45,4 +44,17 @@ export const config = Object.freeze({
     user: wajib('DB_USER'),
     password: wajib('DB_PASSWORD'),
   }),
+
+  /* Asal (alamat) web client yang boleh memanggil API dari peramban, dipakai
+     oleh CORS di app.js. Boleh lebih dari satu, dipisah koma:
+     WEB_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
+
+     Bawaannya alamat Vite pada pengembangan lokal. Spasi di sekitar koma
+     dibuang, dan entri kosong (misalnya koma di akhir) diabaikan. */
+  webOrigins: Object.freeze(
+    (process.env.WEB_ORIGIN || 'http://localhost:5173')
+      .split(',')
+      .map((asal) => asal.trim())
+      .filter(Boolean)
+  ),
 });
