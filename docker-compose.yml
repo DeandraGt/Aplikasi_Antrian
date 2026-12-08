@@ -26,6 +26,7 @@ services:
       MYSQL_DATABASE: ${DB_NAME}
       MYSQL_USER: ${DB_USER}
       MYSQL_PASSWORD: ${DB_PASSWORD}
+      WEB_ORIGIN: ${WEB_ORIGIN}
     ports:
       # host:container — port host dibuat berbeda agar tidak bentrok
       # dengan MySQL yang mungkin sudah terpasang di komputer sendiri.
