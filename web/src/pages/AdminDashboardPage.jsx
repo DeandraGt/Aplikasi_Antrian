@@ -29,4 +29,4 @@ export default function AdminDashboardPage({
       </DataState>
     </Layout>
   );
-}s
+}
