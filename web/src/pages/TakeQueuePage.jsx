@@ -20,7 +20,7 @@ export default function TakeQueuePage({
   return (
     <Layout
       judul="Ambil Nomor Antrean"
-      catatan="Minggu 08: checkpoint Web MVP. Nomor dibuat di peramban ini dan belum dikirim ke mana pun."
+      catatan="Minggu 11: nomor dibuat oleh server dan tersimpan di database. Yang diingat peramban ini hanya nomor mana yang milik Anda."
     >
       <DataState status={status} galat={galat} onCobaLagi={onMuatUlang}>
         <p>
