@@ -1,4 +1,4 @@
-import { getConnection } from '../config/database.js';
+import { getPool } from '../config/database.js';
 
 /* Status yang sah, sesuai FR-03. Nilainya sama dengan ENUM pada
    database/schema.sql dan dengan yang dipakai web client. */
@@ -28,6 +28,25 @@ const KOLOM = `
   completed_at AS completedAt
 `;
 
+/* ---- Bentuk hasil aksi ---------------------------------------------------
+   Aksi yang mengubah antrean (buat, panggil, selesaikan, ubah status)
+   mengembalikan salah satu dari dua bentuk:
+
+     { ok: true,  queue }            — berhasil
+     { ok: false, code, message }    — ditolak oleh aturan bisnis
+
+   Penolakan aturan bukan kesalahan program, jadi tidak dilempar sebagai
+   exception. Service hanya menyatakan APA yang ditolak; keputusan status HTTP
+   mana yang pantas (404, 409) ada di controller, karena service tidak tahu
+   soal HTTP. */
+function diterima(queue) {
+  return { ok: true, queue };
+}
+
+function ditolak(code, message) {
+  return { ok: false, code, message };
+}
+
 /* ---- Nomor antrean -------------------------------------------------------
    PRD 29: berurutan dan mudah dibaca. 1 → A001, 42 → A042. */
 const AWALAN = 'A';
@@ -46,7 +65,7 @@ export function formatQueueNumber(angka) {
    siapa dipanggil berikutnya (PRD 29), dan index idx_queues_status_created
    pada schema.sql dipasang tepat untuk pasangan status + created_at ini. */
 export async function listQueues({ status } = {}) {
-  const db = getConnection();
+  const db = getPool();
 
   if (status) {
     const [baris] = await db.execute(
@@ -64,7 +83,7 @@ export async function listQueues({ status } = {}) {
 /* Satu antrean menurut id. Mengembalikan null bila tidak ada — keputusan
    tentang status HTTP mana yang pantas (404) ada di controller, bukan di sini. */
 export async function findQueue(id) {
-  const db = getConnection();
+  const db = getPool();
   const [baris] = await db.execute(`SELECT ${KOLOM} FROM queues WHERE id = ?`, [id]);
   return baris[0] ?? null;
 }
@@ -81,15 +100,13 @@ export async function findQueue(id) {
    — terlihat lebih ringkas tetapi salah pada dua keadaan: dua permintaan yang
    datang bersamaan dapat menghitung angka yang sama, dan baris yang pernah
    dihapus membuat nomornya terpakai ulang. Membiarkan MySQL yang menentukan
-   id menghilangkan keduanya.
-
-   POST HTTP untuk fungsi ini masuk pada minggu berikutnya. */
+   id menghilangkan keduanya. */
 export async function createQueue() {
-  const db = getConnection();
+  const db = getPool();
   const [hasil] = await db.execute('INSERT INTO queues (status) VALUES (?)', [STATUS.WAITING]);
   const nomor = formatQueueNumber(hasil.insertId);
   await db.execute('UPDATE queues SET queue_number = ? WHERE id = ?', [nomor, hasil.insertId]);
-  return findQueue(hasil.insertId);
+  return diterima(await findQueue(hasil.insertId));
 }
 
 /* ---- UPDATE --------------------------------------------------------------
@@ -108,8 +125,32 @@ const KOLOM_WAKTU = Object.freeze({
   [STATUS.WAITING]: null,
 });
 
+/* Perpindahan status yang diizinkan: WAITING → CALLED → COMPLETED, searah.
+   Ini aturan urutan kejadian, yang tidak dapat dinyatakan sebagai constraint
+   kolom (ENUM hanya tahu nilai yang sah, bukan urutannya). COMPLETED tidak
+   punya tujuan: antrean yang sudah selesai tidak dapat dibuka kembali. */
+const TRANSISI = Object.freeze({
+  [STATUS.WAITING]: [STATUS.CALLED],
+  [STATUS.CALLED]: [STATUS.COMPLETED],
+  [STATUS.COMPLETED]: [],
+});
+
 export async function updateQueueStatus(id, status) {
-  const db = getConnection();
+  const db = getPool();
+
+  const antrean = await findQueue(id);
+  if (!antrean) {
+    return ditolak('QUEUE_NOT_FOUND', 'Antrean tidak ditemukan.');
+  }
+
+  if (!TRANSISI[antrean.status].includes(status)) {
+    return ditolak(
+      'INVALID_TRANSITION',
+      `Antrean ${antrean.queueNumber} berstatus ${antrean.status}, ` +
+        `tidak dapat diubah menjadi ${status}.`
+    );
+  }
+
   const kolomWaktu = KOLOM_WAKTU[status];
 
   /* Nama kolom TIDAK dapat dikirim sebagai parameter — tanda tanya hanya
@@ -123,11 +164,52 @@ export async function updateQueueStatus(id, status) {
 
   const [hasil] = await db.execute(sql, [status, id]);
 
-  /* affectedRows bernilai 0 bila tidak ada baris dengan id tersebut. */
+  /* affectedRows bernilai 0 bila barisnya hilang di antara pemeriksaan di atas
+     dan UPDATE ini (misalnya baru saja dihapus). */
   if (hasil.affectedRows === 0) {
-    return null;
+    return ditolak('QUEUE_NOT_FOUND', 'Antrean tidak ditemukan.');
   }
-  return findQueue(id);
+  return diterima(await findQueue(id));
+}
+
+/* ---- Aksi petugas --------------------------------------------------------
+   FR-06 — memanggil antrean berikutnya.
+
+   Dua aturan, dan keduanya dijaga di sini, bukan di klien — supaya tidak ada
+   klien yang dapat melanggarnya:
+     1. Tidak boleh memanggil selama masih ada antrean berstatus CALLED.
+     2. Yang dipanggil selalu WAITING yang paling tua.
+
+   Klien tidak menyebutkan antrean mana yang dipanggil. Ia hanya meminta aksinya
+   dijalankan; server yang menentukan sasarannya. */
+export async function callNext() {
+  const db = getPool();
+
+  const [sedangDipanggil] = await db.execute(
+    `SELECT ${KOLOM} FROM queues WHERE status = ? LIMIT 1`,
+    [STATUS.CALLED]
+  );
+  if (sedangDipanggil.length > 0) {
+    return ditolak(
+      'QUEUE_ALREADY_CALLED',
+      `Antrean ${sedangDipanggil[0].queueNumber} masih dipanggil. Selesaikan lebih dulu.`
+    );
+  }
+
+  const [berikutnya] = await db.execute(
+    `SELECT ${KOLOM} FROM queues WHERE status = ? ORDER BY created_at ASC LIMIT 1`,
+    [STATUS.WAITING]
+  );
+  if (berikutnya.length === 0) {
+    return ditolak('NO_WAITING_QUEUE', 'Tidak ada antrean yang menunggu.');
+  }
+
+  return updateQueueStatus(berikutnya[0].id, STATUS.CALLED);
+}
+
+/* FR-07 — menandai antrean selesai. CALLED → COMPLETED, selain itu ditolak. */
+export async function completeQueue(id) {
+  return updateQueueStatus(id, STATUS.COMPLETED);
 }
 
 /* ---- DELETE -------------------------------------------------------------- */
@@ -136,7 +218,7 @@ export async function updateQueueStatus(id, status) {
    baris dengan id tersebut. Membedakan keduanya penting: menghapus sesuatu
    yang tidak ada bukan keberhasilan. */
 export async function deleteQueue(id) {
-  const db = getConnection();
+  const db = getPool();
   const [hasil] = await db.execute('DELETE FROM queues WHERE id = ?', [id]);
   return hasil.affectedRows > 0;
 }

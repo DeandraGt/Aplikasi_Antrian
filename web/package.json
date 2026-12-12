@@ -1,16 +1,17 @@
 {
-  "name": "queueapp-server",
-  "private": true,
-  "version": "0.9.0",
-  "type": "module",
-  "main": "src/server.js",
-  "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
-  },
+"name": "queueapp-web",
+"private": true,
+"version": "0.8.0",
+"type": "module",
+"scripts": {
+"dev": "vite",
+"build": "vite build",
+"preview": "vite preview"
+},
   "dependencies": {
-    "express": "^5.1.0",
-    "mysql2": "^3.24.3"
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.4"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.1.1",

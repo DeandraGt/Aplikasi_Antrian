@@ -1,6 +1,6 @@
 # QueueApp Milestone Tracker
 
-Dokumen ini mencatat perkembangan QueueApp berdasarkan modul praktikum Minggu 01 sampai Minggu 10. Status setiap milestone disesuaikan dengan pekerjaan yang telah dilakukan dan hasil verifikasi yang tersedia.
+Dokumen ini mencatat perkembangan QueueApp berdasarkan modul praktikum Minggu 01 sampai Minggu 11. Status setiap milestone disesuaikan dengan pekerjaan yang telah dilakukan dan hasil verifikasi yang tersedia.
 
 ## Week 01 — Discovery & Environment
 
@@ -332,7 +332,66 @@ Server Express berdiri sendiri dengan dua endpoint baca dan format galat yang se
 
 Server Express membaca antrean dari MySQL lewat SQL berparameter. Bentuk response sama dengan Week 09; yang berubah hanya sumber datanya. Data disimpan di volume MySQL. Fungsi tulis sudah ada di lapisan service dan endpoint HTTP-nya menyusul pada minggu berikutnya. Web client belum memanggil server dan masih memakai `localStorage`.
 
-## Ringkasan Week 01–10
+## Week 11 — REST API
+
+### Status Implementasi
+
+- [x] Koneksi tunggal diganti connection pool (`createPool`, maksimum 10 sambungan) di `server/src/config/database.js`.
+- [x] Service memiliki aturan memanggil dan menyelesaikan antrean (`callNext`, `completeQueue`): tidak memanggil bila masih ada antrean `CALLED`, dan yang dipanggil adalah antrean `WAITING` tertua.
+- [x] `server/src/middleware/validateQueue.js` dibuat: validasi query `status`, parameter `id`, dan body `status`.
+- [x] `queueRoutes.js` dan `queueController.js` menyediakan delapan endpoint REST, dengan `/next` didaftarkan sebelum `/:id`.
+- [x] Paket `cors` dipasang dan `server/src/app.js` mengizinkan asal web client dari `WEB_ORIGIN`.
+- [x] `WEB_ORIGIN` ditambahkan ke `.env.example` dan diteruskan ke service `server` di `docker-compose.yml`. Sempat terpasang di service `mysql`, lalu diperbaiki dalam commit tersendiri.
+- [x] `web/src/api/queueApi.js` memanggil API lewat `fetch`, dengan nama fungsi yang sama seperti sebelumnya.
+- [x] Daftar antrean dihapus dari `web/src/storage.js`; yang tersisa hanya nomor milik perangkat.
+- [x] `web/src/queue.js` menyusut menjadi fungsi baca saja; aturan antrean pindah ke server.
+- [x] Catatan footer kelima halaman diperbarui menjadi Minggu 11.
+- [x] `docs/api.md` dibuat: kontrak API, kode galat, dan contoh.
+- [x] README, `CLAUDE.md`, `MILESTONE.md`, dan `docs/architecture.md` diperbarui.
+
+### Berkas Utama
+
+- `server/package.json`
+- `server/src/config/database.js`
+- `server/src/config/index.js`
+- `server/src/app.js`
+- `server/src/services/queueService.js`
+- `server/src/middleware/validateQueue.js`
+- `server/src/routes/queueRoutes.js`
+- `server/src/controllers/queueController.js`
+- `.env.example`
+- `docker-compose.yml`
+- `web/src/api/queueApi.js`
+- `web/src/storage.js`
+- `web/src/queue.js`
+- `web/src/pages/`
+- `docs/api.md`
+
+### Verifikasi
+
+- [x] `docker compose ps` menunjukkan `mysql` berstatus `healthy`, serta `server` dan `web` berstatus `Up`.
+- [x] Log server memuat `terhubung ke MySQL ... (pool, maksimum 10 koneksi)` sebelum `API berjalan`.
+- [x] `GET /api/queues` mengembalikan antrean dari MySQL.
+- [x] `POST /api/queues` mengembalikan `201`.
+- [x] `GET /api/queues/abc` mengembalikan `400 INVALID_ID`.
+- [x] `GET /api/queues?status=FOO` mengembalikan `400 INVALID_STATUS`.
+- [x] `GET /api/queues/9999` mengembalikan `404 QUEUE_NOT_FOUND`.
+- [x] Asal `http://localhost:5173` menerima header `Access-Control-Allow-Origin`, sedangkan asal lain tidak.
+- [x] Nilai `WEB_ORIGIN` terbaca di dalam kontainer `server`.
+- [x] `queueApi.js` memakai `fetch` dan `app.js` memakai `cors`.
+- [x] Catatan footer kelima halaman menyebut Minggu 11.
+- [x] Halaman web menampilkan daftar antrean dari API.
+- [ ] Dua peramban (atau satu jendela penyamaran) menampilkan daftar antrean yang sama.
+- [ ] Setelah Panggil, tombol berikutnya menolak sampai Selesaikan, dengan pesan dari API.
+- [ ] `POST /api/queues/next` dan `POST /api/queues/:id/complete` diuji dengan `curl`.
+- [ ] Hasil dibandingkan dengan `referensi/week-11`.
+- [ ] Tag `week-11` dibuat setelah Pull Request digabungkan.
+
+### Hasil
+
+Server Express memiliki delapan endpoint REST dengan validasi masukan, kode status yang sesuai, dan connection pool. Aturan memanggil dan menyelesaikan antrean hidup di satu tempat, yaitu service server. Web client memanggil API lewat `fetch`, dan daftar antrean tidak lagi disimpan di `localStorage`; peramban hanya mengingat nomor milik pengunjung. Login petugas masih berupa pemeriksaan bentuk di klien, dan penjagaan token belum dibangun.
+
+## Ringkasan Week 01–11
 
 | Minggu | Materi | Status |
 |---|---|---|
@@ -346,6 +405,7 @@ Server Express membaca antrean dari MySQL lewat SQL berparameter. Bentuk respons
 | Week 08 | UTS / Web MVP | Implementasi, dokumentasi, dan pengujian demo selesai; verifikasi akhir Git masih menunggu |
 | Week 09 | Node.js + Express | Implementasi selesai; verifikasi melalui Docker dan tag `week-09` menunggu |
 | Week 10 | MySQL Database | Implementasi selesai; `curl` dan `SELECT` sudah dicocokkan; verifikasi lanjutan dan tag `week-10` menunggu |
+| Week 11 | REST API | Implementasi selesai; verifikasi `curl` dan CORS sudah dilihat; uji dua peramban, uji tombol Panggil, perbandingan referensi, dan tag `week-11` menunggu |
 
 ## Catatan
 
@@ -360,3 +420,5 @@ Status akhir Week 08 dan keberadaan tag checkpoint hanya dinyatakan selesai sete
 Pada Week 09, QueueApp memiliki server Express dengan data tiruan. Web client masih memakai `localStorage` dan belum terhubung ke server. Verifikasi Week 09 hanya dinyatakan selesai setelah `curl` ke setiap endpoint dijalankan dari luar kontainer.
 
 Pada Week 10, server Express membaca data dari MySQL. Web client tetap memakai `localStorage` dan belum memanggil server. Autentikasi petugas belum diterapkan; tabel `users` baru disiapkan. Item verifikasi Week 10 yang belum dicentang hanya boleh dicentang setelah hasilnya benar-benar dilihat.
+
+Pada Week 11, QueueApp memiliki delapan endpoint REST dan web client yang memanggilnya lewat `fetch`. Daftar antrean tidak lagi disimpan di `localStorage`. Autentikasi petugas belum diterapkan: login masih pemeriksaan bentuk di klien dan endpoint API belum dijaga token. Item verifikasi Week 11 yang belum dicentang hanya boleh dicentang setelah hasilnya benar-benar dilihat.

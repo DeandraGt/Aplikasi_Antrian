@@ -92,6 +92,7 @@ services:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      WEB_ORIGIN: ${WEB_ORIGIN}
     ports:
       - "${SERVER_PORT}:3000"
     volumes:

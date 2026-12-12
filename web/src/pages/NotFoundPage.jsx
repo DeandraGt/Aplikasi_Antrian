@@ -15,7 +15,7 @@ export default function NotFoundPage() {
   return (
     <Layout
       judul="Halaman Tidak Ditemukan"
-      catatan="Minggu 08: checkpoint Web MVP. Alamat yang tidak terdaftar berakhir di halaman ini."
+      catatan="Minggu 11: alamat yang tidak terdaftar berakhir di halaman ini, tanpa memuat ulang dokumen."
     >
       <p>Alamat yang Anda buka tidak ada di QueueApp.</p>
       <section aria-labelledby="judul-tujuan">

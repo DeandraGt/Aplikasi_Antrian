@@ -4,9 +4,9 @@
 
 QueueApp adalah aplikasi antrean sederhana yang dikembangkan sebagai proyek praktikum mata kuliah Web and Mobile Technology. Aplikasi ini membantu pengunjung mengambil nomor antrean dan melihat status antrean, sedangkan petugas dapat memantau, memanggil, dan menyelesaikan antrean.
 
-Pengembangan QueueApp dilakukan secara bertahap. Minggu 01 berfokus pada persiapan lingkungan, kemudian dilanjutkan dengan perancangan kebutuhan, struktur HTML, CSS responsif, JavaScript, React + Vite, integrasi React Router, penyempurnaan Web MVP pada Minggu 08, pembangunan server HTTP dengan Node.js dan Express pada Minggu 09, dan penyambungan server ke basis data MySQL pada Minggu 10.
+Pengembangan QueueApp dilakukan secara bertahap. Minggu 01 berfokus pada persiapan lingkungan, kemudian dilanjutkan dengan perancangan kebutuhan, struktur HTML, CSS responsif, JavaScript, React + Vite, integrasi React Router, penyempurnaan Web MVP pada Minggu 08, pembangunan server HTTP dengan Node.js dan Express pada Minggu 09, penyambungan server ke basis data MySQL pada Minggu 10, serta penyelesaian REST API dan penyambungan web client ke API pada Minggu 11.
 
-Pada checkpoint Week 08, aplikasi masih menggunakan penyimpanan lokal di sisi klien. Pada Week 09, server Express mulai berjalan dengan data tiruan di memori proses. Pada Week 10, server membaca antrean dari MySQL. Web client belum memanggil server dan tetap memakai penyimpanan lokal.
+Pada checkpoint Week 08, aplikasi masih menggunakan penyimpanan lokal di sisi klien. Pada Week 09, server Express mulai berjalan dengan data tiruan di memori proses. Pada Week 10, server membaca antrean dari MySQL. Web client belum memanggil server dan tetap memakai penyimpanan lokal. Pada Week 11, web client memanggil API server, dan daftar antrean tidak lagi hidup di penyimpanan lokal.
 
 ## 2. Tujuan Sistem
 
@@ -41,7 +41,7 @@ Petugas dapat:
 
 Login pada tahap ini masih berupa simulasi dan belum menggunakan autentikasi sungguhan.
 
-## 4. Perkembangan Arsitektur Minggu 01–10
+## 4. Perkembangan Arsitektur Minggu 01–11
 
 ### Minggu 01 — Discovery & Environment
 
@@ -129,6 +129,17 @@ Perubahan arsitekturnya:
 - **Fungsi tulis di service, belum di HTTP.** `createQueue`, `updateQueueStatus`, dan `deleteQueue` sudah ada di service. Endpoint HTTP-nya belum didaftarkan di route dan dibuka pada minggu berikutnya.
 - **Docker Compose.** Service `mysql` memuat folder `database/` dan memiliki `healthcheck`. Service `server` memakai `depends_on` dengan `condition: service_healthy`, sehingga baru menyala setelah MySQL benar-benar siap menerima koneksi.
 
+### Minggu 11 — REST API
+
+Server melengkapi permukaan REST antrean dan web client mulai memakainya. Perubahan arsitekturnya:
+
+- **Delapan endpoint.** `queueRoutes.js` mendaftarkan `GET /`, `POST /`, `GET /:id`, `PATCH /:id`, `DELETE /:id`, `POST /next`, dan `POST /:id/complete`, ditambah `GET /api/health`. Alamat tetap `/next` didaftarkan **sebelum** `/:id`; bila dibalik, kata `next` dibaca sebagai `id`. Kontrak lengkapnya ada di `docs/api.md`.
+- **Aturan antrean pindah ke server.** `callNext` dan `completeQueue` di `queueService.js` menjalankan aturan yang sebelumnya ada di `web/src/queue.js`. Service melaporkan penolakan sebagai `{ ok: false, code, message }`, lalu controller memetakan `code` ke status HTTP lewat `STATUS_HTTP` (`QUEUE_NOT_FOUND` 404; `NO_WAITING_QUEUE`, `QUEUE_ALREADY_CALLED`, dan `INVALID_TRANSITION` 409). Kode yang belum didaftarkan menjadi 500, karena itu kesalahan program.
+- **Validasi di server.** `middleware/validateQueue.js` (menggantikan `validateQueueQuery.js`) memeriksa bentuk query `status`, parameter `id` (bilangan bulat positif, dituliskan kembali sebagai angka), dan body `status`. Boleh tidaknya perpindahan status tetap aturan bisnis yang dijaga service.
+- **Connection pool.** Satu koneksi diganti pool dengan maksimum 10 sambungan. Beberapa permintaan dapat dilayani bersamaan, permintaan ke-11 menunggu giliran, dan sambungan yang mati dapat diganti. Sebuah sambungan tetap diambil dan di-ping saat server menyala, supaya kesalahan kredensial atau host terlihat saat penyalaan.
+- **CORS.** Paket `cors` dipasang di `app.js` sebelum `express.json()`. Asal yang diizinkan dibaca dari `WEB_ORIGIN` lewat `config.webOrigins`; asal yang tidak terdaftar tidak menerima header izin. Server tidak membuka API untuk semua asal.
+- **Klien memanggil API.** `web/src/api/queueApi.js` memakai `fetch` dengan nama fungsi yang sama seperti sebelumnya, sehingga `useQueue.js` tidak perlu diubah. `web/src/storage.js` kini hanya menyimpan nomor milik perangkat, dan `web/src/queue.js` menyusut menjadi fungsi baca. Penyusutan itu menunjukkan bahwa aturan antrean kini hidup di satu tempat: dua klien tidak mungkin memutuskan hal yang berbeda.
+
 ## 5. Teknologi yang Digunakan
 
 - **Docker Compose:** menjalankan lingkungan pengembangan.
@@ -139,9 +150,11 @@ Perubahan arsitekturnya:
 - **React:** membangun antarmuka berbasis komponen.
 - **Vite:** menjalankan server pengembangan dan proses build.
 - **React Router:** mengelola navigasi sisi klien.
-- **localStorage:** mempertahankan data antrean secara lokal pada peramban (web client).
+- **localStorage:** menyimpan nomor antrean milik perangkat pada peramban (web client). Sebelum Week 11 ia juga menyimpan daftar antrean.
 - **Node.js dan Express:** membangun server HTTP untuk API antrean.
-- **mysql2:** driver MySQL yang dipakai server untuk query berparameter.
+- **mysql2:** driver MySQL yang dipakai server untuk query berparameter dan connection pool.
+- **cors:** middleware Express yang menyatakan asal web client yang boleh memanggil API dari peramban.
+- **fetch:** dipakai `queueApi.js` untuk memanggil REST API.
 
 ## 6. Struktur Arsitektur pada Checkpoint Week 08
 
@@ -233,6 +246,72 @@ Server ini berdiri sendiri. Web client pada Week 10 belum memanggilnya dan tetap
 
 Urutan ini penting karena `depends_on` biasa hanya menunggu kontainer **berjalan**, bukan **siap**. Tanpa healthcheck, server dapat mencoba menyambung ke database yang belum menerima koneksi, lalu berhenti pada penyalaan pertama.
 
+### 6.3 Lapisan Server pada Week 11
+
+```text
+Klien web (http://localhost:5173)  atau  curl
+   |
+   v
+server.js            menyambung ke MySQL (pool) lebih dulu, baru membuka port 0.0.0.0
+   |
+   v
+app.js               merakit urutan middleware
+   |
+   +-- cors({ origin: config.webOrigins })    asal web dibaca dari WEB_ORIGIN
+   +-- express.json()
+   +-- requestLogger
+   +-- /api  ->  routes/index.js
+   |               +-- /health  ->  healthRoutes  ->  healthController
+   |               +-- /queues  ->  queueRoutes
+   |                                  +-- POST /next               (didaftarkan sebelum /:id)
+   |                                  +-- GET, POST /
+   |                                  +-- GET, PATCH, DELETE /:id
+   |                                  +-- POST /:id/complete
+   |                                  |
+   |                                  +-- validateQueueQuery / validateQueueId / validateQueueBody
+   |                                  |      (satu berkas: validateQueue.js)
+   |                                  v
+   |                               queueController (async, memetakan penolakan ke status HTTP)
+   |                                  |
+   |                                  v
+   |                               queueService  (SQL berparameter + aturan panggil/selesai)
+   |                                  |
+   |                                  v
+   |                               config/database.js (pool, maksimum 10 sambungan)
+   |                                  |
+   |                                  v
+   |                               MySQL: tabel queues dan users
+   +-- notFound       alamat lain menjadi ApiError 404
+   +-- errorHandler   semua galat menjadi JSON seragam
+```
+
+Dibandingkan Week 10, ada tiga tambahan: `cors` di awal rantai middleware, `validateQueue.js` pada route, dan pool menggantikan satu koneksi. Controller, service, dan bentuk response tidak berubah bentuknya.
+
+### 6.4 Jalur Data Web Client pada Week 11
+
+```text
+Halaman (HomePage, TakeQueuePage, AdminDashboardPage)
+   |
+   v
+useQueue.js         satu-satunya pemilik state antrean di klien
+   |
+   v
+api/queueApi.js     permintaan() -> fetch(API_URL + alamat)
+   |                                   |
+   |                                   v
+   |                        API server (http://localhost:3001/api)  ->  MySQL
+   |
+   +-- queue.js     hanya fungsi baca: currentCalled, nextInLine, waitingQueues,
+   |                findQueue, summary
+   |
+   +-- storage.js   hanya nomor milik perangkat (kunci queueapp.nomor-saya.v2)
+                       |
+                       v
+                    localStorage
+```
+
+Diagram di bagian 6 menggambarkan jalur lokal pada checkpoint Week 08. Sejak Week 11 jalurnya berganti seperti di atas, sedangkan `useQueue.js` dan halaman tidak perlu diubah.
+
 ## 7. Routing
 
 Aplikasi menggunakan empat path utama dan satu rute cadangan:
@@ -290,6 +369,15 @@ Pada sisi server, perubahan status dan pencatatan waktunya dilakukan dalam **sat
 
 Keduanya dijadikan satu agar tidak ada celah ketika antrean berstatus `CALLED` tetapi `called_at` masih kosong. `NOW()` dipakai agar seluruh catatan waktu berasal dari satu jam, yaitu jam database. Kolom waktu yang belum terjadi bernilai `NULL`, bukan tanggal palsu.
 
+### 8.4 Aturan di Server pada Week 11
+
+Sejak Week 11, aturan memanggil dan menyelesaikan antrean dijalankan oleh service di server, bukan oleh `web/src/queue.js`. Isi aturannya sama dengan bagian 8.1 dan 8.2:
+
+- `callNext()` menolak dengan `QUEUE_ALREADY_CALLED` bila masih ada antrean `CALLED`, memilih antrean `WAITING` dengan `created_at` paling tua, dan menolak dengan `NO_WAITING_QUEUE` bila tidak ada yang menunggu.
+- `completeQueue(id)` hanya mengizinkan `CALLED` → `COMPLETED`; selain itu ditolak `INVALID_TRANSITION`.
+
+Klien hanya meminta aksinya. Tombol **Panggil** mengirim `POST /api/queues/next` tanpa menyebut antrean mana yang dipanggil, sehingga aturan "yang tertua lebih dulu" tidak dapat dilanggar dari klien. Penolakan yang muncul di dashboard petugas berasal dari API, bukan dari halaman.
+
 ## 9. Status Antrean
 
 Antrean memiliki tiga status utama:
@@ -326,6 +414,8 @@ Sejak Week 10, service `mysql` (mysql:8.0) memuat folder `database/` ke `/docker
 
 Dalam jaringan Docker, server menjangkau database dengan hostname `mysql` (nama service), bukan `localhost`. Nilai koneksi dibaca dari environment di `server/src/config/index.js` (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`), dan server menolak menyala bila nama database, pengguna, atau kata sandi kosong.
 
+Sejak Week 11, service `server` juga menerima variabel `WEB_ORIGIN` (daftar asal web yang diizinkan CORS, dipisahkan koma tanpa spasi; bawaannya `http://localhost:5173`). Variabel itu harus terpasang pada blok `environment:` service `server`, karena yang membacanya adalah `server/src/config/index.js`. Server membuka satu pool MySQL dengan maksimum 10 sambungan. Web client membaca alamat API dari `VITE_API_URL`, dengan bawaan `http://localhost:3001/api`.
+
 ## 12. Batasan Sistem pada Checkpoint Week 08
 
 - Operasi antrean belum menggunakan REST API sungguhan.
@@ -353,3 +443,13 @@ Keadaan pada checkpoint Week 09:
 - Tabel `users` sudah berisi dua petugas contoh dengan hash kata sandi, tetapi belum dipakai oleh endpoint mana pun. Login petugas tetap berupa simulasi.
 - Server memakai satu koneksi MySQL. Sambungan hanya lewat jaringan internal Docker dan belum memakai TLS. Opsi `allowPublicKeyRetrieval: true` di `database.js` hanya untuk development; untuk produksi, gunakan TLS.
 - Index `idx_queues_status_created` sudah dipasang, tetapi manfaatnya belum diukur. Pada lima baris, MySQL membaca seluruh tabel lebih cepat daripada membuka index.
+
+### Batasan Tambahan pada Week 11
+
+- Server memiliki delapan endpoint, tetapi belum ada autentikasi. Login petugas masih pemeriksaan bentuk di klien, dan endpoint seperti `POST /api/queues/next`, `PATCH`, dan `DELETE` dapat dipanggil siapa pun yang menjangkau API. Penjagaan token dibangun pada Week 13.
+- CORS hanya membatasi peramban. Klien non-peramban seperti `curl` tidak terpengaruh, jadi CORS bukan pengganti autentikasi.
+- `PATCH /api/queues/:id` dan `DELETE /api/queues/:id` tersedia di API tetapi belum dipakai web client.
+- Percobaan `POST` ikut tersimpan di MySQL. Untuk kembali ke lima antrean awal diperlukan `docker compose down -v`, yang menghapus data development.
+- Sambungan ke MySQL hanya lewat jaringan internal Docker dan belum memakai TLS. Opsi `allowPublicKeyRetrieval: true` hanya untuk development.
+- Service `server` dijalankan dengan `node --watch`. Bila MySQL tidak siap saat server dinyalakan ulang, server berhenti dan tidak mencoba lagi sendiri; kontainernya tetap berstatus `Up` sampai dinyalakan ulang dengan `docker compose restart server`.
+- Index `idx_queues_status_created` sudah dipasang, tetapi manfaatnya belum diukur.
