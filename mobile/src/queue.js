@@ -38,3 +38,14 @@ export function berapaDiDepan(queues, id) {
   const posisi = menunggu.findIndex((queue) => queue.id === id);
   return posisi === -1 ? null : posisi;
 }
+export function summary(queues) {
+  const hitung = (status) =>
+    queues.filter((queue) => queue.status === status).length;
+
+  return {
+    waiting: hitung(STATUS.WAITING),
+    called: hitung(STATUS.CALLED),
+    completed: hitung(STATUS.COMPLETED),
+    total: queues.length,
+  };
+}
