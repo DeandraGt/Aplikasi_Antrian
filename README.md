@@ -27,6 +27,8 @@ Proyek ini dikembangkan untuk menerapkan proses pengembangan aplikasi secara ber
 
 > **Catatan Week 11:** API sekarang memiliki delapan endpoint, dan web client memanggilnya lewat `fetch`. Aturan memanggil dan menyelesaikan antrean dijaga server, bukan lagi halaman. Daftar antrean tidak lagi hidup di `localStorage`; peramban hanya mengingat nomor milik pengunjung. Login petugas masih berupa pemeriksaan bentuk di klien, dan penjagaan token belum dibangun. Kontrak API ada di `docs/api.md`.
 
+> **Catatan Week 12:** QueueApp sekarang memiliki klien mobile berbasis React Native dan Expo di `mobile/`, dengan tiga layar untuk pengunjung (Antrean Saat Ini, Ambil Nomor, Nomor Saya) yang memanggil REST API yang sama dengan web. Aksi petugas tetap di web. Alamat API dibaca dari `EXPO_PUBLIC_API_URL`, dan `localhost` tidak boleh dipakai di HP. Catatan pengembang ada di `docs/mobile-dev.md`.
+
 ## Teknologi yang Digunakan
 
 - **HTML:** menyusun struktur dokumen aplikasi.
@@ -38,8 +40,11 @@ Proyek ini dikembangkan untuk menerapkan proses pengembangan aplikasi secara ber
 - **Node.js dan Express:** membangun server HTTP dengan lapisan route, controller, dan service, serta menyajikan REST API.
 - **MySQL dan mysql2:** menyimpan data antrean dan petugas; `mysql2` adalah driver yang dipakai server dengan query berparameter dan connection pool.
 - **cors:** mengizinkan asal web client memanggil API dari peramban.
-- **fetch:** dipakai web client untuk memanggil REST API.
+- **fetch:** dipakai web client dan klien mobile untuk memanggil REST API.
 - **localStorage:** menyimpan nomor antrean milik pengunjung pada peramban (web client).
+- **React Native dan Expo:** membangun klien mobile untuk pengunjung; dijalankan lewat Expo Go atau emulator Android.
+- **React Navigation (native-stack):** mengelola perpindahan antar layar pada klien mobile.
+- **AsyncStorage:** menyimpan nomor antrean milik pengunjung pada perangkat (klien mobile).
 - **Docker Compose:** menjalankan lingkungan pengembangan.
 - **Git dan GitHub:** mengelola versi dan riwayat pengembangan proyek.
 
@@ -169,6 +174,29 @@ Login petugas masih berupa pemeriksaan bentuk di klien; penjagaan token belum di
 
 Checkpoint: `week-11`
 
+### Week 12 — React Native + Expo
+
+Menambahkan klien mobile kedua yang memakai REST API yang sama dengan web. Klien ini hanya untuk pengunjung; memanggil dan menyelesaikan antrean tetap dilakukan petugas lewat web.
+
+Pekerjaan utama pada tahap ini:
+
+- Membuat proyek Expo di `mobile/` (Expo SDK 58, id aplikasi `com.upb.bd.queue`), dengan template kosong yang dibersihkan dari berkas bawaan yang tidak dipakai.
+- Menambahkan `mobile/src/api/queueApi.js` yang membaca alamat API dari `EXPO_PUBLIC_API_URL`. Hanya dua fungsi yang dipakai: `ambilDaftarAntrean` dan `buatAntrean`.
+- Menambahkan `mobile/src/queue.js` (fungsi baca, kembar dengan web), `mobile/src/storage.js` (AsyncStorage dengan kunci yang sama dengan web), dan `mobile/src/theme.js` (token tampilan).
+- Memusatkan state di `mobile/src/useQueue.js` lewat penyedia konteks, sehingga ketiga layar menampilkan daftar yang sama.
+- Menulis tiga komponen bersama (`TombolUtama`, `StatusBadge`, `DataState`) dan tiga layar pengunjung pada navigasi native-stack.
+- Menegaskan bahwa CORS tidak berlaku untuk React Native: alamat mobile tidak perlu didaftarkan pada `WEB_ORIGIN`.
+- Mencatat emulator, build native, dan galat yang ditemui di `docs/mobile-dev.md`.
+
+Endpoint yang dipakai klien mobile:
+
+- `GET /api/queues` — daftar antrean.
+- `POST /api/queues` — mengambil nomor antrean baru.
+
+Nomor milik pengunjung disimpan per perangkat: nomor yang diambil di HP tidak dikenal oleh peramban di komputer, dan sebaliknya, karena pengunjung tidak punya akun.
+
+Checkpoint: `week-12`
+
 ## Menjalankan Proyek
 
 ### Prasyarat
@@ -242,9 +270,32 @@ Endpoint tulis (`POST`, `PATCH`, `DELETE`) tidak dapat dibuka dari bilah alamat 
 
 > **Catatan:** Alamat di atas merupakan alamat lokal pengembangan. Keberhasilan akses bergantung pada layanan Docker atau development server yang sedang berjalan.
 
+### Menjalankan Mobile Client
+
+Klien mobile berjalan di luar Docker. Pastikan API sudah menyala (`docker compose up -d`, lalu http://localhost:3001/api/queues harus menjawab), kemudian:
+
+```powershell
+cd mobile
+npm install
+Copy-Item .env.example .env
+```
+
+Isi `EXPO_PUBLIC_API_URL` di `mobile/.env`:
+
+- **HP sungguhan:** `http://<IPv4 komputer>:3001/api`. HP dan komputer harus satu Wi-Fi. IP komputer dicari dengan `ipconfig` (baris `IPv4 Address` pada adapter Wi-Fi). Jangan mengisi `localhost`, karena di HP alamat itu menunjuk ke HP itu sendiri.
+- **Emulator Android:** `http://10.0.2.2:3001/api`.
+
+Lalu jalankan:
+
+```powershell
+npx expo start -c
+```
+
+Pindai kode QR dengan Expo Go, atau tekan `a` untuk emulator Android. Setiap kali `.env` diubah, jalankan ulang dengan `-c`; tanpa itu alamat lama masih terpakai.
+
 ## Struktur Repository
 
-Struktur utama proyek setelah pengembangan React, routing, server Express, basis data, dan REST API mencakup:
+Struktur utama proyek setelah pengembangan React, routing, server Express, basis data, REST API, dan klien mobile mencakup:
 
 ```text
 Aplikasi-Antrian/
@@ -255,9 +306,26 @@ Aplikasi-Antrian/
 │   ├── api.md
 │   ├── architecture.md
 │   ├── database.md
+│   ├── mobile-dev.md
 │   ├── requirements.md
 │   ├── ui-flow.md
 │   └── uts-checkpoint.md
+├── mobile/
+│   ├── App.js
+│   ├── app.json
+│   ├── index.js
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── .env.example
+│   └── src/
+│       ├── api/
+│       │   └── queueApi.js
+│       ├── components/
+│       ├── screens/
+│       ├── queue.js
+│       ├── storage.js
+│       ├── theme.js
+│       └── useQueue.js
 ├── server/
 │   ├── package.json
 │   ├── package-lock.json
@@ -305,11 +373,11 @@ Pengembangan dilakukan menggunakan Git dengan cabang kerja mingguan, pesan commi
 
 Checkpoint yang telah digunakan pada tahapan pengembangan meliputi `week-01`, `week-03`, `week-04`, `week-05`, `week-06`, `week-07`, dan `week-08-uts`. Ketersediaan tag `week-02` perlu diperiksa pada repository.
 
-Checkpoint `week-09` ditetapkan setelah Pull Request Week 09 digabungkan ke `main`. Checkpoint `week-10` dan `week-11` ditetapkan dengan cara yang sama, yaitu setelah Pull Request minggu yang bersangkutan digabungkan.
+Checkpoint `week-09` ditetapkan setelah Pull Request Week 09 digabungkan ke `main`. Checkpoint `week-10` dan `week-11` ditetapkan dengan cara yang sama, yaitu setelah Pull Request minggu yang bersangkutan digabungkan. Checkpoint `week-12` ditetapkan dengan cara yang sama, yaitu setelah Pull Request Week 12 digabungkan ke `main`.
 
 ## Status Pengembangan
 
-Pada Week 11, QueueApp memiliki Web MVP berbasis React, Vite, dan React Router yang memanggil REST API di `server/`. Server Express memiliki delapan endpoint, memvalidasi masukan, dan menyimpan data antrean di MySQL yang bertahan di volume Docker. Aturan memanggil dan menyelesaikan antrean dijaga server, dan dua peramban melihat daftar antrean yang sama.
+Pada Week 12, QueueApp memiliki Web MVP berbasis React, Vite, dan React Router serta klien mobile berbasis React Native dan Expo untuk pengunjung. Keduanya memanggil REST API di `server/`, yang memiliki delapan endpoint, memvalidasi masukan, dan menyimpan data antrean di MySQL yang bertahan di volume Docker. Aturan memanggil dan menyelesaikan antrean dijaga server, sehingga web dan mobile melihat daftar antrean yang sama.
 
 Autentikasi petugas belum diterapkan secara sungguhan: login masih berupa pemeriksaan bentuk di klien, dan endpoint API belum dijaga token. Tabel `users` sudah berisi dua petugas contoh, tetapi belum dipakai oleh endpoint mana pun.
 
