@@ -1,5 +1,6 @@
 import { View, Text, ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { warna, ruang, teks, lengkung } from '../theme.js';
+
 export default function DataState({ status, galat, kosong, pesanKosong, onMuatUlang, children }) {
   if (status === 'memuat') {
     return (
@@ -9,6 +10,7 @@ export default function DataState({ status, galat, kosong, pesanKosong, onMuatUl
       </View>
     );
   }
+
   if (status === 'galat') {
     return (
       <View style={gaya.tengah}>
@@ -24,6 +26,7 @@ export default function DataState({ status, galat, kosong, pesanKosong, onMuatUl
       </View>
     );
   }
+
   if (kosong) {
     return (
       <View style={gaya.tengah}>
@@ -31,5 +34,41 @@ export default function DataState({ status, galat, kosong, pesanKosong, onMuatUl
       </View>
     );
   }
+
   return children;
 }
+
+const gaya = StyleSheet.create({
+  tengah: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: ruang.s4,
+    gap: ruang.s3,
+  },
+  keterangan: {
+    fontSize: teks.dasar,
+    color: warna.teksLembut,
+    textAlign: 'center',
+  },
+  judulGalat: {
+    fontSize: teks.sedang,
+    fontWeight: '700',
+    color: warna.teks,
+    textAlign: 'center',
+  },
+  tombol: {
+    backgroundColor: warna.utama,
+    borderRadius: lengkung,
+    paddingVertical: ruang.s3,
+    paddingHorizontal: ruang.s4,
+  },
+  tombolDitekan: {
+    backgroundColor: warna.utamaGelap,
+  },
+  tombolTeks: {
+    fontSize: teks.dasar,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+});
