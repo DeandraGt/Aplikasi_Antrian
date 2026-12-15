@@ -1,4 +1,5 @@
 import { View, Text, StyleSheet } from 'react-native';
+
 import { STATUS, LABEL_STATUS } from '../queue.js';
 import { warna, ruang, teks, lengkung } from '../theme.js';
 
@@ -9,9 +10,11 @@ const WARNA_STATUS = {
 };
 
 export default function StatusBadge({ status }) {
+  const warnaStatus = WARNA_STATUS[status] ?? warna.teksLembut;
+
   return (
-    <View style={[gaya.lencana, { borderColor: WARNA_STATUS[status] }]}>
-      <Text style={[gaya.teks, { color: WARNA_STATUS[status] }]}>
+    <View style={[gaya.lencana, { borderColor: warnaStatus }]}>
+      <Text style={[gaya.teks, { color: warnaStatus }]}>
         {LABEL_STATUS[status] ?? status}
       </Text>
     </View>
@@ -24,18 +27,6 @@ const gaya = StyleSheet.create({
     borderRadius: lengkung,
     paddingVertical: ruang.s1,
     paddingHorizontal: ruang.s2,
-    /* Tidak ada alignSelf di sini, dan itu disengaja.
-       -----------------------------------------------------------------------
-       Versi pertama memakai `alignSelf: 'flex-start'` supaya lencana tidak
-       melebar mengikuti induknya — di React Native setiap View adalah blok
-       flex, jadi tanpa penahan ia meregang selebar induk.
-
-       Tetapi alignSelf pada anak MENGALAHKAN alignItems pada induk. Akibatnya
-       lencana menempel ke tepi kiri di dua layar yang isinya justru dipusatkan
-       (Nomor Saya dan Ambil Nomor), dan terlihat tidak rapi.
-
-       Sekarang penempatannya diserahkan kepada induk, sebagaimana mestinya:
-       kartu dipusatkan (alignItems: 'center') → lencana ikut di tengah. */
   },
   teks: {
     fontSize: teks.kecil,
